@@ -1,0 +1,121 @@
+================================================================
+    AUTOMATIC SYSTEM RESET - SIMPLE INSTRUCTIONS
+================================================================
+
+WHAT THIS DOES:
+✓ Deletes ALL cards, users, visitors, logs
+✓ Resets all 20 rooms to vacant  
+✓ Verifies entry/exit works
+✓ Starts Flask server automatically
+
+================================================================
+
+METHOD 1: EASIEST (Windows) ⭐
+----------------------------------------------------------------
+
+Just double-click this file:
+
+    AUTO_RESET_SYSTEM.bat
+
+It will:
+1. Ask you to confirm (press Enter)
+2. Ask you to type: DELETE EVERYTHING
+3. Reset the database automatically
+4. Verify the system
+5. Start Flask server
+
+That's it! Just follow the prompts.
+
+================================================================
+
+METHOD 2: Python Script
+----------------------------------------------------------------
+
+Open Command Prompt in this folder and run:
+
+    python auto_reset_all.py
+
+Then:
+1. Type: YES (to confirm)
+2. Type: DELETE EVERYTHING (when asked)
+3. Type: YES (to start Flask)
+
+Done!
+
+================================================================
+
+METHOD 3: Manual (Step by Step)
+----------------------------------------------------------------
+
+Run these commands one by one:
+
+1. python complete_database_reset.py
+   (Type: DELETE EVERYTHING)
+
+2. python verify_entry_exit_realtime.py
+
+3. python app.py
+
+================================================================
+
+AFTER RESET:
+----------------------------------------------------------------
+
+✓ All 20 rooms will be vacant
+✓ No cards or users in system
+✓ Entry/Exit ready to test
+✓ Real-time updates enabled
+
+NEXT STEPS:
+
+1. Open browser: http://192.168.137.12:5000
+
+2. Login with admin credentials
+
+3. Go to "Card Users" → "Add New User"
+
+4. Register a new card:
+   - Name: John Doe
+   - School ID: S12345
+   - Card UID: 77 FF 24 6F (or your test card)
+
+5. Test with ESP32:
+   - Scan at Entry → See "ENTRY AUTHORIZED"
+   - Scan at Exit → See "EXIT AUTHORIZED"
+
+6. Check dashboard updates in real-time!
+
+================================================================
+
+TROUBLESHOOTING:
+----------------------------------------------------------------
+
+Problem: Script not found
+Solution: Make sure you're in the correct folder
+          (The folder with app.py and the scripts)
+
+Problem: Flask won't start
+Solution: Stop any running Flask first (Ctrl+C)
+          Then run: python app.py
+
+Problem: Can't connect to dashboard
+Solution: Check Flask is running
+          Check IP address: http://192.168.137.12:5000
+
+================================================================
+
+RECOMMENDATION:
+----------------------------------------------------------------
+
+✅ Use METHOD 1 (AUTO_RESET_SYSTEM.bat)
+
+Just double-click it and follow the prompts!
+
+================================================================
+
+
+
+
+
+
+

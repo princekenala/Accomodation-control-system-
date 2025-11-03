@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accommodation Control Dashboard</title>
+
+  <!-- Tailwind CSS 3 CDN for modern styling -->
+  <!-- <script src="https://cdn.tailwindcss.com"></script> -->
+  <script src="tailwind.js"></script>
+  <script src="vue3.js"></script>
+  <!-- Lucide icons for a clean, modern look -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Vue 3 CDN -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <!-- Axios CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <!-- Chart.js for data visualization -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* Custom dark theme styles */
+    body {
+      background-color: #0d0d0d;
+    }
+    .dark-card {
+      background-color: #1a1a1a;
+      border: 1px solid #333;
+      color: #e0e0e0;
+    }
+    .dark-sidebar {
+      background-color: #111;
+      border-right: 1px solid #222;
+      color: #b3b3b3;
+    }
+    .dark-input {
+      background-color: #1f1f1f;
+      border: 1px solid #333;
+      color: #e0e0e0;
+    }
+    .dark-input::placeholder {
+      color: #666;
+    }
+    .dark-hover:hover {
+      background-color: #222;
+    }
+    .dark-text-blue {
+      color: #0070f3;
+    }
+    .dark-button {
+      background-color: #0070f3;
+      color: white;
+    }
+    .dark-button:hover {
+      background-color: #0060d0;
+    }
+    
+    /* Center SVG icons vertically */
+    .icon-wrapper svg {
+      margin-top: -2px;
+    }
+    /* Ensure the video element covers the container */
+    #camera-feed-video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    
+    /* Notification slide-in animation */
+    @keyframes slide-in {
+      from {
+        transform: translateX(400px);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+    
+    .animate-slide-in {
+      animation: slide-in 0.3s ease-out;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased text-gray-200">
+  <div id="app" class="flex h-screen">
+    
+    <!-- Login/Sign Up Page -->
+    <div v-if="!isAuthenticated" class="flex items-center justify-center w-full bg-gray-950">
+      <div class="dark-card p-10 rounded-2xl shadow-xl w-full max-w-md">
+        <div class="flex flex-col items-center justify-center mb-6">
+          <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="dark-text-blue"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <h1 class="text-3xl font-bold mt-4">{{ isLoginView ? 'Login to AccomSecure' : 'Sign Up for an Account' }}</h1>
+          <p class="text-gray-400 mt-2">{{ isLoginView ? 'Enter your credentials to continue' : 'Create a new user account' }}</p>
+        </div>
+
+        <!-- Login Form -->
+        <form v-if="isLoginView" @submit.prevent="login" class="space-y-6">
+          <div>
+            <label for="username" class="block text-sm font-medium mb-1 text-gray-400">Username</label>
+            <input v-model="username" type="text" id="username" placeholder="admin" class="dark-input w-full p-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none" required />
+          </div>
+          <div>
+            <label for="password" class="block text-sm font-medium mb-1 text-gray-400">Password</label>
+            <input v-model="password" type="password" id="password" placeholder="••••••••" class="dark-input w-full p-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none" required />
+          </div>
+          <button type="submit" class="dark-button w-full p-3 rounded-xl font-semibold transition-colors duration-200">
+            <span v-if="isLoggingIn">Logging in...</span>
+            <span v-else>Login</span>
+          </button>
+        </form>
+
+        <!-- Sign Up Form -->
+        <form v-else @submit.prevent="addUser" class="space-y-6">
+          <div>
+            <label for="newUsername" class="block text-sm font-medium mb-1 text-gray-400">Username</label>
+            <input v-model="newUserData.user_name" type="text" id="newUsername" placeholder="e.g., Jane Smith" class="dark-input w-full p-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none" required />
+          </div>
+          <div>
+            <label for="newPassword" class="block text-sm font-medium mb-1 text-gray-400">Password</label>
+            <input v-model="newUserData.password" type="password" id="newPassword" placeholder="••••••••" class="dark-input w-full p-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none" required />
+          </div>
+          <button type="submit" class="dark-button w-full p-3 rounded-xl font-semibold transition-colors duration-200">
+            <span v-if="isAddingUser">Adding user...</span>
+            <span v-else>Sign Up</span>
+          </button>
+        </form>
+
+        <div v-if="loginError" class="mt-4 text-center text-red-400 text-sm">
+          {{ loginError }}
+        </div>
+        <div v-if="addUserMessage" class="mt-4 text-center text-green-400 text-sm">
+          {{ addUserMessage }}
+        </div>
+
+        <div class="mt-6 text-center text-sm text-gray-400">
+          <a href="#" @click.prevent="toggleView" class="dark-text-blue hover:underline">
+            {{ isLoginView ? 'Don\'t have an account? Sign Up' : 'Already have an account? Login' }}
+          </a>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Main Content for Authenticated User -->
+    <div v-if="isAuthenticated" class="flex h-screen w-full">
+      <!-- Sidebar -->
+      <aside class="w-64 dark-sidebar shadow-lg p-6 flex flex-col justify-between">
+        <div>
+          <h1 class="text-2xl font-bold mb-10 text-blue-500 flex items-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield-check"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            AccomSecure
+          </h1>
+          <nav class="space-y-4">
+            <button @click="activePage = 'dashboard'" class="w-full text-left flex items-center gap-2 p-2 rounded-lg dark-hover transition-colors" :class="{'dark-text-blue font-semibold bg-gray-800': activePage === 'dashboard'}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-dashboard"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+              <span>Dashboard</span>
+            </button>
+            <button @click="activePage = 'userManagement'" class="w-full text-left flex items-center gap-2 p-2 rounded-lg dark-hover transition-colors" :class="{'dark-text-blue font-semibold bg-gray-800': activePage === 'userManagement'}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>User & Card Mgmt</span>
+            </button>
+            <button @click="activePage = 'access'" class="w-full text-left flex items-center gap-2 p-2 rounded-lg dark-hover transition-colors" :class="{'dark-text-blue font-semibold bg-gray-800': activePage === 'access'}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-scan-text"><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2-2v-2"/><path d="M8 20H6a2 2 0 0 0-2-2v-2"/><path d="M8 4H6a2 2 0 0 0-2 2v2"/><path d="M11 15h2"/><path d="M10 12h4"/><path d="M12 18h1"/><path d="M12 6h1"/></svg>
+              <span>Access Logs</span>
+            </button>
+            <button @click="activePage = 'occupancy'" class="w-full text-left flex items-center gap-2 p-2 rounded-lg dark-hover transition-colors" :class="{'dark-text-blue font-semibold bg-gray-800': activePage === 'occupancy'}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bed"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>
+              <span>Room Occupancy</span>
+            </button>
+            <button @click="activePage = 'visitors'" class="w-full text-left flex items-center gap-2 p-2 rounded-lg dark-hover transition-colors" :class="{'dark-text-blue font-semibold bg-gray-800': activePage === 'visitors'}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-contact"><path d="M17 18a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2"/><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="12" cy="10" r="3"/></svg>
+              <span>Visitor Management</span>
+            </button>
+            <button @click="activePage = 'control'" class="w-full text-left flex items-center gap-2 p-2 rounded-lg dark-hover transition-colors" :class="{'dark-text-blue font-semibold bg-gray-800': activePage === 'control'}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-lock"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span>Locking System</span>
+            </button>
+            <button @click="activePage = 'reports'" class="w-full text-left flex items-center gap-2 p-2 rounded-lg dark-hover transition-colors" :class="{'dark-text-blue font-semibold bg-gray-800': activePage === 'reports'}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bar-chart-big"><path d="M3 3v18h18"/><path d="M18 7v10"/><path d="M12 5v14"/><path d="M6 9v6"/></svg>
+              <span>Daily Reports</span>
+            </button>
+            <!-- CAMERA FEED BUTTON -->
+            <button @click="activePage = 'camera'" class="w-full text-left flex items-center gap-2 p-2 rounded-lg dark-hover transition-colors" :class="{'dark-text-blue font-semibold bg-gray-800': activePage === 'camera'}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-camera"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+              <span>Camera Feed</span>
+            </button>
+            <button @click="activePage = 'security'" class="w-full text-left flex items-center gap-2 p-2 rounded-lg dark-hover transition-colors" :class="{'dark-text-blue font-semibold bg-gray-800': activePage === 'security'}">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield"><path d="M20 13c0 5-5 9-8 11s-8-6-8-11V5l8-3 8 3v8z"/></svg>
+              <span>Security</span>
+            </button>
+          </nav>
+        </div>
+        
+        <!-- Logout Button at the bottom of the sidebar -->
+        <div class="mt-auto">
+          <button @click="logout" class="w-full text-left flex items-center gap-2 p-2 rounded-lg text-red-400 dark-hover transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-log-out"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+            <span>Logout</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Content -->
+      <main class="flex-1 p-6 overflow-auto">
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-6">
+          <h2 class="text-2xl font-semibold capitalize text-gray-100">{{ activePage.replace(/([A-Z])/g, ' $1').trim() }}</h2>
+          <div class="text-sm text-gray-500">Status: <span class="text-green-500 font-semibold">Online</span></div>
+        </header>
+
+        <!-- Pages -->
+        <!-- Dashboard Section -->
+        <section v-if="activePage === 'dashboard'" class="space-y-6">
+          <!-- Key Metrics Cards -->
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div class="dark-card p-6 rounded-xl shadow-md">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-lg font-medium text-gray-400">Total Rooms</h3>
+                  <p class="text-3xl font-bold mt-2">{{ stats.totalRooms }}</p>
+                </div>
+                <div class="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>
+                </div>
+              </div>
+            </div>
+            <div class="dark-card p-6 rounded-xl shadow-md">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-lg font-medium text-gray-400">Occupied Rooms</h3>
+                  <p class="text-3xl font-bold dark-text-blue mt-2">{{ stats.occupied }}</p>
+                  <p class="text-sm text-gray-500 mt-1">{{ Math.round((stats.occupied / stats.totalRooms) * 100) || 0 }}% occupancy</p>
+                  <div class="flex gap-3 mt-2">
+                    <span class="text-xs px-2 py-1 bg-green-600 rounded">🟢 IN: {{ rooms.filter(r => r.occupant_status === 'in').length }}</span>
+                    <span class="text-xs px-2 py-1 bg-orange-600 rounded">🟠 OUT: {{ rooms.filter(r => r.occupant_status === 'out' && r.occupied).length }}</span>
+                  </div>
+                </div>
+                <div class="w-12 h-12 bg-green-600 rounded-full flex items-center justify-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </div>
+              </div>
+            </div>
+            <div class="dark-card p-6 rounded-xl shadow-md">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-lg font-medium text-gray-400">Active Visitors</h3>
+                  <p class="text-3xl font-bold text-green-500 mt-2">{{ analyticsData.visitorStats?.active || 0 }}</p>
+                  <p class="text-sm text-gray-500 mt-1">{{ analyticsData.visitorStats?.expiring_soon || 0 }} expiring soon</p>
+                </div>
+                <div class="w-12 h-12 bg-yellow-600 rounded-full flex items-center justify-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white"><path d="M17 18a2 2 0 0 0-2-2H9a2 2 0 0 0-2 2"/><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="12" cy="10" r="3"/></svg>
+                </div>
+              </div>
+            </div>
+            <div class="dark-card p-6 rounded-xl shadow-md">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-lg font-medium text-gray-400">Access Today</h3>
+                  <p class="text-3xl font-bold text-purple-500 mt-2">{{ analyticsData.dailyActivity?.reduce((sum, hour) => sum + hour.attempts, 0) || 0 }}</p>
+                  <p class="text-sm text-gray-500 mt-1">attempts today</p>
+                </div>
+                <div class="w-12 h-12 bg-purple-600 rounded-full flex items-center justify-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white"><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2-2v-2"/><path d="M8 20H6a2 2 0 0 0-2-2v-2"/><path d="M8 4H6a2 2 0 0 0-2 2v2"/><path d="M11 15h2"/><path d="M10 12h4"/><path d="M12 18h1"/><path d="M12 6h1"/></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Charts Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Occupancy Trend Chart -->
+            <div class="dark-card p-6 rounded-xl shadow-md">
+              <h4 class="text-lg font-semibold mb-4 text-gray-100">Occupancy Trend (7 Days)</h4>
+              <div class="h-64">
+                <canvas id="occupancyChart"></canvas>
+              </div>
+            </div>
+
+            <!-- Access Methods Distribution -->
+            <div class="dark-card p-6 rounded-xl shadow-md">
+              <h4 class="text-lg font-semibold mb-4 text-gray-100">Access Methods</h4>
+              <div class="h-64">
+                <canvas id="accessMethodsChart"></canvas>
+              </div>
+            </div>
+
+            <!-- Room Utilization -->
+            <div class="dark-card p-6 rounded-xl shadow-md">
+              <h4 class="text-lg font-semibold mb-4 text-gray-100">Room Utilization</h4>
+              <div class="h-64">
+                <canvas id="roomUtilizationChart"></canvas>
+              </div>
+            </div>
+
+            <!-- Daily Activity -->
+            <div class="dark-card p-6 rounded-xl shadow-md">
+              <h4 class="text-lg font-semibold mb-4 text-gray-100">Today's Activity</h4>
+              <div class="h-64">
+                <canvas id="dailyActivityChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Activity and Quick Stats -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Recent Access Logs -->
+            <div class="dark-card p-6 rounded-xl shadow-md">
+              <div class="flex items-center justify-between mb-4">
+                <h4 class="text-lg font-semibold text-gray-100">Recent Access Logs</h4>
+                <!-- Real-time indicator -->
+                <div class="flex items-center gap-2 bg-green-900 bg-opacity-30 px-3 py-1 rounded-full border border-green-600">
+                  <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                  <span class="text-xs font-semibold text-green-400">LIVE</span>
+                </div>
+              </div>
+              <div class="max-h-80 overflow-y-auto">
+                <ul class="text-sm space-y-3">
+                  <li v-for="log in accessLogs.slice(0, 10)" :key="log.id" class="border-b border-gray-700 pb-3 flex justify-between items-center">
+                    <div class="flex items-center gap-2">
+                      <span>{{ log.name }}</span>
+                      <span class="text-xs font-semibold px-2 py-1 rounded-full" :class="log.status === 'granted' ? 'bg-green-600 text-green-100' : 'bg-red-600 text-red-100'">{{ log.status }}</span>
+                    </div>
+                    <div class="flex items-center text-gray-400 gap-1">
+                      <span>{{ log.time }}</span>
+                      <span class="ml-2 text-xs text-blue-400 font-medium">{{ log.method }}</span>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="dark-card p-6 rounded-xl shadow-md">
+              <h4 class="text-lg font-semibold mb-4 text-gray-100">System Overview</h4>
+              <div class="space-y-4">
+                <div class="flex justify-between items-center">
+                  <span class="text-gray-400">System Status</span>
+                  <span class="text-green-400 font-semibold">Online</span>
+                </div>
+                <div class="flex justify-between items-center">
+                  <span class="text-gray-400">Database</span>
+                  <span class="text-green-400 font-semibold">Connected</span>
+                </div>
+                <div class="flex justify-between items-center">
+                  <span class="text-gray-400">RFID Readers</span>
+                  <span class="text-green-400 font-semibold">Active</span>
+                </div>
+                <div class="flex justify-between items-center">
+                  <span class="text-gray-400">Motion Sensors</span>
+                  <span class="text-green-400 font-semibold">Monitoring</span>
+                </div>
+                <div class="flex justify-between items-center">
+                  <span class="text-gray-400">Last Update</span>
+                  <span class="text-gray-300">{{ new Date().toLocaleTimeString() }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- User & Card Management Section -->
+        <section v-if="activePage === 'userManagement'" class="space-y-6">
+            <div class="dark-card p-6 rounded-xl shadow-md">
+                <h4 class="text-lg font-semibold mb-4">Assign Card to User</h4>
+                <form @submit.prevent="assignCardToUser" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+                    <div class="col-span-1">
+                        <label class="block text-sm font-medium mb-1 text-gray-400">First Name</label>
+                        <input v-model="newCardUser.firstName" type="text" placeholder="e.g., John" class="dark-input px-4 py-2 rounded-lg w-full" required />
+                    </div>
+                    <div class="col-span-1">
+                        <label class="block text-sm font-medium mb-1 text-gray-400">Last Name</label>
+                        <input v-model="newCardUser.lastName" type="text" placeholder="e.g., Doe" class="dark-input px-4 py-2 rounded-lg w-full" required />
+                    </div>
+                    <div class="col-span-1">
+                        <label class="block text-sm font-medium mb-1 text-gray-400">Program</label>
+                        <input v-model="newCardUser.program" type="text" placeholder="e.g., Computer Science" class="dark-input px-4 py-2 rounded-lg w-full" required />
+                    </div>
+                    <div class="col-span-1">
+                        <label class="block text-sm font-medium mb-1 text-gray-400">School ID Number</label>
+                        <input v-model="newCardUser.schoolId" type="text" placeholder="e.g., 2023-12345" class="dark-input px-4 py-2 rounded-lg w-full" required />
+                    </div>
+                    <div class="col-span-1">
+                        <label class="block text-sm font-medium mb-1 text-gray-400">Card UID</label>
+                        <input v-model="newCardUser.cardUid" type="text" placeholder="Scan or enter UID" class="dark-input px-4 py-2 rounded-lg w-full" required />
+                    </div>
+                    <button type="submit" class="dark-button px-4 py-2 rounded-lg w-full transition-colors h-10">Assign Card</button>
+                </form>
+            </div>
+            <div class="dark-card p-6 rounded-xl shadow-md">
+                <h4 class="text-lg font-semibold mb-4">Assigned Cards</h4>
+                 <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left border-b border-gray-700 text-gray-400">
+                                <th class="py-3 px-4">Full Name</th>
+                                <th class="py-3 px-4">School ID</th>
+                                <th class="py-3 px-4">Program</th>
+                                <th class="py-3 px-4">Allocated Room</th>
+                                <th class="py-3 px-4">Card UID</th>
+                                <th class="py-3 px-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="user in cardUsers" :key="user.id" class="border-b border-gray-800 hover:bg-gray-800 transition-colors">
+                                <td class="py-2 px-4">{{ user.firstName }} {{ user.lastName }}</td>
+                                <td class="py-2 px-4">{{ user.schoolId }}</td>
+                                <td class="py-2 px-4">{{ user.program }}</td>
+                                <td class="py-2 px-4">
+                                  <span v-if="user.roomNumber" class="inline-flex items-center gap-1 bg-blue-900 text-blue-200 px-2 py-1 rounded text-xs font-semibold">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-door-open"><path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/></svg>
+                                    Room {{ user.roomNumber }}
+                                  </span>
+                                  <span v-else class="text-gray-500 text-xs">No room</span>
+                                </td>
+                                <td class="py-2 px-4 font-mono text-xs">{{ user.cardUid }}</td>
+                                <td class="py-2 px-4 text-right">
+                                    <button @click="removeCardUser(user.id)" class="text-red-500 hover:text-red-400 font-semibold transition-colors">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash-2 inline-block"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                                        Remove
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Access Control Section -->
+        <section v-if="activePage === 'access'" class="dark-card p-6 rounded-xl shadow-md">
+          <h4 class="text-lg font-semibold mb-4">Access Control Logs</h4>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-left border-b border-gray-700 text-gray-400">
+                  <th class="py-3 px-4">Name</th>
+                  <th class="py-3 px-4">Method</th>
+                  <th class="py-3 px-4">Time</th>
+                  <th class="py-3 px-4">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="log in accessLogs" :key="log.id" class="border-b border-gray-800 hover:bg-gray-800 transition-colors"
+                    :class="log.name.includes('(ENTRY)') ? 'bg-green-900 bg-opacity-20' : log.name.includes('(EXIT)') ? 'bg-orange-900 bg-opacity-20' : ''">
+                  <td class="py-2 px-4">
+                    <span v-if="log.name.includes('(ENTRY)')" class="inline-block px-2 py-1 bg-green-600 text-white text-xs rounded mr-2">🟢 IN</span>
+                    <span v-else-if="log.name.includes('(EXIT)')" class="inline-block px-2 py-1 bg-orange-600 text-white text-xs rounded mr-2">🟠 OUT</span>
+                    {{ log.name.replace('(ENTRY)', '').replace('(EXIT)', '').trim() }}
+                  </td>
+                  <td class="py-2 px-4">{{ log.method }}</td>
+                  <td class="py-2 px-4">{{ log.time }}</td>
+                  <td class="py-2 px-4" :class="log.status === 'granted' ? 'text-green-500' : 'text-red-500'">
+                    <span class="font-semibold">{{ log.status }}</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Room Occupancy Section -->
+        <section v-if="activePage === 'occupancy'" class="dark-card p-6 rounded-xl shadow-md">
+          <h4 class="text-lg font-semibold mb-4">Room Occupancy</h4>
+          <p class="text-gray-400 text-sm mb-6">Click on any room to view detailed information</p>
+          <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            <div v-for="room in rooms" :key="room.number" 
+                 @click="showRoomDetails(room)"
+                 class="p-4 rounded-lg shadow-sm text-center transform transition-all duration-200 hover:scale-105 cursor-pointer hover:shadow-lg" 
+                 :class="room.occupied ? 'bg-blue-900 border-l-4 border-blue-500 text-blue-200 hover:bg-blue-800' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'">
+              <div class="text-xl font-bold">Room {{ room.number }}</div>
+              <div class="text-sm mb-2">{{ room.occupied ? 'Occupied' : 'Vacant' }}</div>
+              <div v-if="room.occupant_name" class="text-xs mt-1 font-semibold text-blue-300">
+                {{ room.occupant_name }}
+                <span v-if="room.is_visitor" class="ml-1 px-1.5 py-0.5 bg-purple-600 text-white rounded text-[10px]">👤 VISITOR</span>
+              </div>
+              <div v-if="room.occupant_status" class="text-xs mt-1 px-2 py-1 rounded inline-block"
+                   :class="room.occupant_status === 'in' ? 'bg-green-600 text-white' : 'bg-orange-600 text-white'">
+                {{ room.occupant_status === 'in' ? '🟢 IN' : '🟠 OUT' }}
+              </div>
+              
+              <!-- Lock Status -->
+              <div v-if="room.locked" class="text-xs text-red-400 mb-1 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inline-block mr-1"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                Locked
+              </div>
+              
+              <!-- Door Status -->
+              <div class="text-xs mb-1 flex items-center justify-center"
+                   :class="room.door_open ? 'text-green-400' : 'text-gray-400'">
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inline-block mr-1">
+                  <path d="M21 2l-2 2m-7 4l3 3 3-3"/>
+                  <path d="M3 10v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V10"/>
+                  <path d="M7 10V7a5 5 0 0 1 10 0v3"/>
+                </svg>
+                {{ room.door_open ? 'Open' : 'Closed' }}
+              </div>
+              
+              <!-- Quick Door Toggle -->
+              <div class="mt-2">
+                <button @click.stop="toggleDoorStatus(room.id)" 
+                        class="px-2 py-1 rounded text-xs transition-colors"
+                        :class="room.door_open ? 'bg-orange-600 hover:bg-orange-700 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white'">
+                  {{ room.door_open ? 'Close' : 'Open' }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Visitor Management Section -->
+        <section v-if="activePage === 'visitors'" class="space-y-6">
+          <div class="dark-card p-6 rounded-xl shadow-md">
+            <h4 class="text-lg font-semibold mb-4">Add New Visitor</h4>
+            <form @submit.prevent="addVisitor" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+              <div class="col-span-1">
+                <label class="block text-sm font-medium mb-1 text-gray-400">Visitor Name</label>
+                <input v-model="newVisitor.name" type="text" placeholder="e.g., John Visitor" class="dark-input px-4 py-2 rounded-lg w-full" required />
+              </div>
+              <div class="col-span-1">
+                <label class="block text-sm font-medium mb-1 text-gray-400">Card UID</label>
+                <input v-model="newVisitor.cardUid" type="text" placeholder="Scan or enter UID" class="dark-input px-4 py-2 rounded-lg w-full" required />
+              </div>
+              <div class="col-span-1">
+                <label class="block text-sm font-medium mb-1 text-gray-400">Room</label>
+                <select v-model="newVisitor.room" class="dark-input px-4 py-2 rounded-lg w-full" required>
+                  <option disabled value="">Select Room</option>
+                  <option v-for="room in rooms.filter(r => !r.occupied)" :key="room.number" :value="room.number">Room {{ room.number }}</option>
+                </select>
+              </div>
+              <div class="col-span-1">
+                <label class="block text-sm font-medium mb-1 text-gray-400">Access Expiry</label>
+                <input v-model="newVisitor.expiry" type="datetime-local" class="dark-input px-4 py-2 rounded-lg w-full" required />
+              </div>
+              <div class="col-span-1">
+                <label class="block text-sm font-medium mb-1 text-gray-400">Purpose</label>
+                <input v-model="newVisitor.purpose" type="text" placeholder="e.g., Maintenance" class="dark-input px-4 py-2 rounded-lg w-full" />
+              </div>
+              <button type="submit" class="dark-button px-4 py-2 rounded-lg w-full transition-colors h-10">Add Visitor</button>
+            </form>
+          </div>
+          <div class="dark-card p-6 rounded-xl shadow-md">
+            <h4 class="text-lg font-semibold mb-4">Active Visitors</h4>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="text-left border-b border-gray-700 text-gray-400">
+                    <th class="py-3 px-4">Name</th>
+                    <th class="py-3 px-4">Card UID</th>
+                    <th class="py-3 px-4">Room</th>
+                    <th class="py-3 px-4">Purpose</th>
+                    <th class="py-3 px-4">Expires</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="visitor in visitors" :key="visitor.id" class="border-b border-gray-800 hover:bg-gray-800 transition-colors" :class="{'bg-red-900 bg-opacity-20': visitor.expired}">
+                    <td class="py-2 px-4">
+                      {{ visitor.name }}
+                      <span v-if="visitor.expired" class="ml-2 text-xs font-semibold px-2 py-1 rounded-full bg-red-600 text-red-100">EXPIRED</span>
+                    </td>
+                    <td class="py-2 px-4 font-mono text-xs">{{ visitor.cardUid }}</td>
+                    <td class="py-2 px-4">Room {{ visitor.roomNumber || visitor.room }}</td>
+                    <td class="py-2 px-4 text-gray-400">{{ visitor.purpose || 'N/A' }}</td>
+                    <td class="py-2 px-4">{{ visitor.expiry ? new Date(visitor.expiry).toLocaleString() : 'N/A' }}</td>
+                    <td class="py-2 px-4 text-right">
+                      <button @click="removeVisitor(visitor.id)" class="text-red-500 hover:text-red-400 font-semibold transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash-2 inline-block"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          
+          <!-- Overdue Visitor Alerts -->
+          <div v-if="overdueVisitors && overdueVisitors.length > 0" class="dark-card p-6 rounded-xl shadow-md border-2 border-red-600">
+            <h4 class="text-lg font-semibold mb-4 text-red-400">⚠️ Overdue Checkout Alerts</h4>
+            <p class="text-sm text-gray-400 mb-4">The following visitors have not checked out on time:</p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="text-left border-b border-gray-700 text-gray-400">
+                    <th class="py-3 px-4">Name</th>
+                    <th class="py-3 px-4">Room</th>
+                    <th class="py-3 px-4">Expected Checkout</th>
+                    <th class="py-3 px-4">Overdue By</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="visitor in overdueVisitors" :key="visitor.id" class="border-b border-gray-800 bg-red-900 bg-opacity-20">
+                    <td class="py-2 px-4 font-semibold text-red-300">{{ visitor.name }}</td>
+                    <td class="py-2 px-4">Room {{ visitor.room }}</td>
+                    <td class="py-2 px-4">{{ visitor.expiry ? new Date(visitor.expiry).toLocaleString() : 'N/A' }}</td>
+                    <td class="py-2 px-4 text-red-400">{{ visitor.overdue_minutes || 'N/A' }} min</td>
+                    <td class="py-2 px-4 text-right">
+                      <button @click="resolveOverdueVisitor(visitor.id)" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-xs transition-colors">
+                        ✓ Issue Resolved
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Enhanced Locking System -->
+        <section v-if="activePage === 'control'" class="space-y-6">
+          <!-- Bulk Door Operations -->
+          <div class="dark-card p-6 rounded-xl shadow-md">
+            <div class="flex justify-between items-center mb-6">
+              <h4 class="text-2xl font-bold text-gray-100">Door Control System</h4>
+              <div class="flex space-x-4">
+                <button @click="lockAllDoors" class="bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-lg transition-colors font-semibold">
+                  🔒 Lock All Doors
+                </button>
+                <button @click="unlockAllDoors" class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg transition-colors font-semibold">
+                  🔓 Unlock All Doors
+                </button>
+              </div>
+            </div>
+            
+            <!-- Bulk Operations -->
+            <div class="bg-gray-800 p-4 rounded-lg mb-6">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-gray-100">Bulk Operations</h3>
+                <div class="flex space-x-2">
+                  <button @click="isSelectingRooms = !isSelectingRooms" 
+                          class="px-4 py-2 rounded-lg transition-colors"
+                          :class="isSelectingRooms ? 'bg-blue-600 text-white' : 'bg-gray-600 text-gray-200 hover:bg-gray-500'">
+                    {{ isSelectingRooms ? 'Cancel Selection' : 'Select Rooms' }}
+                  </button>
+                  <button v-if="isSelectingRooms" @click="selectAllRooms" 
+                          class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors">
+                    Select All
+                  </button>
+                  <button v-if="isSelectingRooms" @click="clearRoomSelection" 
+                          class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg transition-colors">
+                    Clear All
+                  </button>
+                </div>
+              </div>
+              
+              <div v-if="isSelectingRooms && selectedRooms.length > 0" class="flex space-x-2 mb-4">
+                <button @click="bulkLockSelected" 
+                        class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors">
+                  🔒 Lock Selected ({{ selectedRooms.length }})
+                </button>
+                <button @click="bulkUnlockSelected" 
+                        class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors">
+                  🔓 Unlock Selected ({{ selectedRooms.length }})
+                </button>
+              </div>
+            </div>
+            
+            <!-- Room Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div v-for="room in rooms" :key="room.number" 
+                   class="p-4 rounded-lg shadow-sm text-center transform transition-all duration-200 hover:scale-105 cursor-pointer"
+                   :class="[
+                       room.locked ? 'bg-red-900 border-l-4 border-red-500 text-red-200' : 'bg-green-900 border-l-4 border-green-500 text-green-200',
+                       isSelectingRooms && selectedRooms.includes(room.id) ? 'ring-2 ring-blue-400' : ''
+                   ]"
+                   @click="isSelectingRooms ? toggleRoomSelection(room.id) : null">
+                <div class="text-xl font-bold">Room {{ room.number }}</div>
+                <div v-if="room.occupant_name" class="text-xs mb-2 font-semibold opacity-75">
+                  {{ room.occupant_name }}
+                  <span v-if="room.is_visitor" class="ml-1 px-1.5 py-0.5 bg-purple-600 text-white rounded text-[10px]">👤 VISITOR</span>
+                </div>
+                <div class="text-sm mb-2">
+                  <span class="inline-block px-2 py-1 rounded text-xs"
+                        :class="room.locked ? 'bg-red-700 text-red-100' : 'bg-green-700 text-green-100'">
+                    {{ room.locked ? '🔒 Locked' : '🔓 Unlocked' }}
+                  </span>
+                </div>
+                <div class="text-sm mb-2">
+                  <span class="inline-block px-2 py-1 rounded text-xs"
+                        :class="room.door_open ? 'bg-blue-700 text-blue-100' : 'bg-gray-700 text-gray-100'">
+                    {{ room.door_open ? '🚪 Open' : '🚪 Closed' }}
+                  </span>
+                </div>
+                <div class="mt-2 flex justify-center space-x-2">
+                  <button @click.stop="toggleDoorStatus(room.id)" 
+                          class="px-3 py-1 rounded text-sm transition-colors"
+                          :class="room.door_open ? 'bg-orange-600 hover:bg-orange-700 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white'">
+                    {{ room.door_open ? 'Close' : 'Open' }}
+                  </button>
+                  <button @click.stop="toggleRoomLock(room.id)" 
+                          class="px-3 py-1 rounded text-sm transition-colors"
+                          :class="room.locked ? 'bg-green-600 hover:bg-green-700 text-white' : 'bg-red-600 hover:bg-red-700 text-white'">
+                    {{ room.locked ? 'Unlock' : 'Lock' }}
+                  </button>
+                </div>
+                <div v-if="isSelectingRooms" class="mt-2">
+                  <span v-if="selectedRooms.includes(room.id)" class="text-blue-400 text-sm">✓ Selected</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Emergency Unlocking Section -->
+          <div class="dark-card p-6 rounded-xl shadow-md">
+            <h4 class="text-lg font-semibold mb-4 text-red-400">Emergency Unlocking</h4>
+            <p class="text-gray-500 mb-4">This will unlock all doors simultaneously. Use with caution in case of a fire or other emergency.</p>
+            <button @click="emergencyUnlockAll" class="w-full bg-red-600 text-white px-4 py-4 rounded-lg font-bold text-lg shadow-lg hover:bg-red-700 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-alert-triangle inline-block align-bottom mr-2"><path d="m21.73 18.27-8.94-15.03a2.02 2.02 0 0 0-3.58 0L2.27 18.27A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-2.73z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              EMERGENCY UNLOCK ALL DOORS
+            </button>
+          </div>
+        </section>
+
+        <!-- Minute-by-Minute Activity Reports Section -->
+        <section v-if="activePage === 'reports'" class="space-y-6">
+          <div class="dark-card p-6 rounded-xl shadow-md">
+            <div class="flex justify-between items-center mb-4">
+              <h4 class="text-2xl font-semibold">Activity Reports - 1 Minute Intervals</h4>
+              <div class="text-sm text-gray-400">
+                Real-time activity based on system time
+              </div>
+            </div>
+            
+            <!-- Activity Report Table -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="text-left border-b border-gray-700 text-gray-400">
+                    <th class="py-3 px-4">Time</th>
+                    <th class="py-3 px-4">User</th>
+                    <th class="py-3 px-4">Action</th>
+                    <th class="py-3 px-4">Room</th>
+                    <th class="py-3 px-4">Method</th>
+                    <th class="py-3 px-4">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="activity in minuteActivityReport" :key="activity.id" 
+                      class="border-b border-gray-800 hover:bg-gray-800 transition-colors"
+                      :class="{
+                        'bg-green-900 bg-opacity-10': activity.name.includes('ENTRY'),
+                        'bg-orange-900 bg-opacity-10': activity.name.includes('EXIT')
+                      }">
+                    <td class="py-3 px-4 text-gray-300">{{ activity.time }}</td>
+                    <td class="py-3 px-4 font-medium">
+                      {{ activity.name }}
+                      <span v-if="activity.name.includes('ENTRY')" class="ml-2 text-xs px-2 py-1 rounded-full bg-green-600 text-white">🟢 IN</span>
+                      <span v-else-if="activity.name.includes('EXIT')" class="ml-2 text-xs px-2 py-1 rounded-full bg-orange-600 text-white">🟠 OUT</span>
+                      <span v-else-if="activity.name.includes('VISITOR')" class="ml-2 text-xs px-2 py-1 rounded-full bg-blue-600 text-white">👤 VISITOR</span>
+                    </td>
+                    <td class="py-3 px-4 text-gray-400">
+                      <span v-if="activity.name.includes('ENTRY')">Entry</span>
+                      <span v-else-if="activity.name.includes('EXIT')">Exit</span>
+                      <span v-else>Access</span>
+                    </td>
+                    <td class="py-3 px-4 text-gray-300">
+                      <span v-if="activity.room_number">Room {{ activity.room_number }}</span>
+                      <span v-else class="text-gray-500">N/A</span>
+                    </td>
+                    <td class="py-3 px-4">
+                      <span class="px-2 py-1 rounded text-xs" :class="{
+                        'bg-blue-600 text-white': activity.method === 'RFID',
+                        'bg-purple-600 text-white': activity.method === 'Fingerprint',
+                        'bg-red-600 text-white': activity.method === 'FIRE_SENSOR'
+                      }">
+                        {{ activity.method }}
+                      </span>
+                    </td>
+                    <td class="py-3 px-4">
+                      <span class="px-2 py-1 rounded text-xs font-semibold" :class="{
+                        'bg-green-600 text-white': activity.status === 'granted',
+                        'bg-red-600 text-white': activity.status === 'denied',
+                        'bg-orange-600 text-white': activity.status === 'emergency_evacuation'
+                      }">
+                        {{ activity.status.toUpperCase() }}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            
+            <p v-if="!minuteActivityReport || minuteActivityReport.length === 0" 
+               class="text-center text-gray-500 py-8">
+              No activity in the last 60 minutes.
+            </p>
+            
+            <div class="mt-4 text-xs text-gray-500 text-center">
+              Showing activity from the last 60 minutes • Updates every 3 seconds
+            </div>
+          </div>
+        </section>
+
+        <!-- CAMERA FEED SECTION (Updated for live stream) -->
+        <section v-if="activePage === 'camera'" class="dark-card p-6 rounded-xl shadow-md">
+            <h4 class="text-xl font-semibold mb-4">Live Security Camera Feed</h4>
+
+            <!-- Camera Selection and Controls -->
+            <div class="mb-4 flex flex-col sm:flex-row gap-4 items-end">
+                <div class="flex-grow w-full">
+                    <label for="camera-select" class="block text-sm font-medium mb-1 text-gray-400">Select Camera Device</label>
+                    <select id="camera-select" v-model="selectedCameraId" class="dark-input px-4 py-2 rounded-lg w-full focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <option disabled value="">-- Select a camera --</option>
+                        <option v-for="camera in availableCameras" :key="camera.deviceId" :value="camera.deviceId">
+                            {{ camera.label || `Camera ${camera.deviceId.substring(0, 8)}...` }}
+                        </option>
+                    </select>
+                </div>
+                <button @click="startCamera" :disabled="!selectedCameraId || (stream && !cameraError)" class="dark-button px-4 py-2 rounded-lg transition-colors w-full sm:w-auto min-w-[120px]">
+                    <span v-if="stream">Restart Feed</span>
+                    <span v-else>Start Feed</span>
+                </button>
+            </div>
+
+            <!-- Live Feed Display -->
+            <div class="relative bg-black border border-gray-700 aspect-video rounded-lg overflow-hidden">
+                <!-- The ref="cameraVideo" binds this element to the Vue component's cameraVideo ref -->
+                <video ref="cameraVideo" id="camera-feed-video" autoplay playsinline></video>
+                
+                <!-- Placeholder/Error Message -->
+                <div v-if="!stream || cameraError" class="absolute inset-0 flex items-center justify-center bg-gray-900 bg-opacity-80">
+                    <div class="text-center p-4">
+                        <p v-if="cameraError" class="text-red-400 font-medium text-lg mb-2">{{ cameraError }}</p>
+                        <p v-else class="text-gray-500 text-lg font-medium">
+                            Select a camera device and click 'Start Feed'.
+                        </p>
+                        <button v-if="!availableCameras.length" @click="getAvailableCameras" class="mt-4 dark-button px-4 py-2 rounded-lg">
+                            Re-scan Devices
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- RFID Security Section -->
+        <section v-if="activePage === 'security'" class="dark-card p-6 rounded-xl shadow-md space-y-6">
+          <div class="space-y-4">
+            <h4 class="text-lg font-semibold mb-4">RFID Card Management</h4>
+            <p class="text-gray-500 mb-4">Block or activate user access by entering their School ID.</p>
+            <div class="flex gap-4">
+              <input v-model="schoolIdToBlock" type="text" placeholder="Enter School ID (e.g., MSU/COM/23/0001)" class="dark-input px-4 py-2 rounded-lg w-full" />
+              <button @click="blockUserBySchoolId" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors whitespace-nowrap">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-ban inline-block align-bottom mr-2"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>
+                Block
+              </button>
+              <button @click="activateUserBySchoolId" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors whitespace-nowrap">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check-circle inline-block align-bottom mr-2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+                Activate
+              </button>
+            </div>
+            <div class="mt-6">
+              <h5 class="font-semibold mb-2 text-gray-200">Blocked Users:</h5>
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead>
+                    <tr class="text-left border-b border-gray-700 text-gray-400">
+                      <th class="py-2 px-4">Name</th>
+                      <th class="py-2 px-4">School ID</th>
+                      <th class="py-2 px-4">Program</th>
+                      <th class="py-2 px-4">Room</th>
+                      <th class="py-2 px-4">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="user in blockedUsers" :key="user.id" class="border-b border-gray-800 hover:bg-gray-800 transition-colors">
+                      <td class="py-2 px-4">{{ user.name }}</td>
+                      <td class="py-2 px-4 font-mono text-xs">{{ user.schoolId }}</td>
+                      <td class="py-2 px-4 text-gray-400">{{ user.program || 'N/A' }}</td>
+                      <td class="py-2 px-4">{{ user.room ? `Room ${user.room}` : 'No Room' }}</td>
+                      <td class="py-2 px-4">
+                        <span class="px-2 py-1 rounded text-xs font-semibold bg-red-600 text-white">
+                          🔒 BLOCKED
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p v-if="!blockedUsers || blockedUsers.length === 0" class="text-center text-gray-500 py-4">
+                  No blocked users.
+                </p>
+              </div>
+            </div>
+          </div>
+          
+          <!-- User Management Section (visible only to admins) -->
+          <div v-if="isAdmin">
+            <hr class="border-gray-700 my-6">
+            <h4 class="text-lg font-semibold mb-4">System User Management</h4>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left border-b border-gray-700 text-gray-400">
+                            <th class="py-3 px-4">Username</th>
+                            <th class="py-3 px-4">Role</th>
+                            <th class="py-3 px-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="user in users" :key="user.id" class="border-b border-gray-800 hover:bg-gray-800 transition-colors">
+                            <td class="py-2 px-4">{{ user.user_name }}</td>
+                            <td class="py-2 px-4 capitalize">{{ user.role }}</td>
+                            <td class="py-2 px-4 text-right">
+                                <!-- Prevent admin from deleting themselves -->
+                                <button v-if="user.user_name !== username" @click="deleteUser(user.id)" class="text-red-500 hover:text-red-400 font-semibold transition-colors">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash-2 inline-block"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                                    Delete
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Emergency Unlock Confirmation Modal -->
+        <div v-if="showEmergencyModal" class="fixed inset-0 bg-gray-950 bg-opacity-70 flex items-center justify-center z-50">
+          <div class="dark-card p-8 rounded-xl shadow-xl max-w-sm w-full text-center">
+            <div class="text-red-400 text-5xl mb-4">
+              <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-alert-triangle inline-block align-bottom"><path d="m21.73 18.27-8.94-15.03a2.02 2.02 0 0 0-3.58 0L2.27 18.27A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-2.73z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            </div>
+            <h4 class="text-2xl font-bold mb-2 text-gray-100">Emergency Unlock</h4>
+            <p class="text-gray-500 mb-6">Are you sure you want to unlock all doors? This action cannot be undone.</p>
+            <div class="flex justify-center gap-4">
+              <button @click="confirmEmergencyUnlock" class="bg-red-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-red-700 transition-colors">Confirm</button>
+              <button @click="cancelEmergencyUnlock" class="bg-gray-700 text-gray-300 px-6 py-2 rounded-lg hover:bg-gray-600 transition-colors">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Room Details Modal -->
+        <div v-if="showRoomModal" class="fixed inset-0 bg-gray-950 bg-opacity-70 flex items-center justify-center z-50 p-4">
+          <div class="dark-card p-6 rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <!-- Modal Header -->
+            <div class="flex justify-between items-center mb-6">
+              <h3 class="text-2xl font-bold text-gray-100">
+                Room {{ selectedRoomDetails?.number }} Details
+              </h3>
+              <button @click="closeRoomModal" class="text-gray-400 hover:text-gray-200 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+              </button>
+            </div>
+
+            <!-- Room Status -->
+            <div class="mb-6">
+              <div class="flex items-center gap-4 mb-4">
+                <div class="flex items-center gap-2">
+                  <div class="w-4 h-4 rounded-full" :class="selectedRoomDetails?.occupied ? 'bg-green-500' : 'bg-gray-500'"></div>
+                  <span class="font-semibold text-lg" :class="selectedRoomDetails?.occupied ? 'text-green-400' : 'text-gray-400'">
+                    {{ selectedRoomDetails?.occupied ? 'Occupied' : 'Vacant' }}
+                  </span>
+                </div>
+                <div v-if="selectedRoomDetails?.locked" class="flex items-center gap-2 text-red-400">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-lock"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  <span class="font-semibold">Locked</span>
+                </div>
+                <div v-else class="flex items-center gap-2 text-green-400">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-unlock"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+                  <span class="font-semibold">Unlocked</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Current Occupant -->
+            <div v-if="roomOccupant" class="mb-6">
+              <h4 class="text-lg font-semibold mb-3 text-gray-100">Current Occupant</h4>
+              <div class="bg-gray-800 p-4 rounded-lg">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user text-white"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  </div>
+                  <div>
+                    <div class="font-semibold text-gray-100">{{ roomOccupant.name }}</div>
+                    <div class="text-sm text-gray-400">{{ roomOccupant.program || 'N/A' }}</div>
+                    <div class="text-sm text-gray-400">ID: {{ roomOccupant.schoolId || roomOccupant.cardId }}</div>
+                    <div v-if="roomOccupant.expiry" class="text-sm text-yellow-400">
+                      Expires: {{ new Date(roomOccupant.expiry).toLocaleString() }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- No Occupant Message -->
+            <div v-else-if="selectedRoomDetails && !selectedRoomDetails.occupied" class="mb-6">
+              <div class="bg-gray-800 p-4 rounded-lg text-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bed text-gray-500 mx-auto mb-2"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>
+                <p class="text-gray-400">This room is currently vacant</p>
+              </div>
+            </div>
+
+            <!-- Recent Access Logs -->
+            <div class="mb-6">
+              <h4 class="text-lg font-semibold mb-3 text-gray-100">Recent Access Activity</h4>
+              <div v-if="roomAccessLogs.length > 0" class="space-y-2 max-h-48 overflow-y-auto">
+                <div v-for="log in roomAccessLogs.slice(0, 10)" :key="log.id" 
+                     class="flex items-center justify-between p-3 bg-gray-800 rounded-lg">
+                  <div class="flex items-center gap-3">
+                    <div class="w-2 h-2 rounded-full" :class="log.status === 'granted' ? 'bg-green-500' : 'bg-red-500'"></div>
+                    <div>
+                      <div class="font-medium text-gray-100">{{ log.user_name }}</div>
+                      <div class="text-sm text-gray-400">{{ log.method }}</div>
+                    </div>
+                  </div>
+                  <div class="text-right">
+                    <div class="text-sm text-gray-400">{{ new Date(log.time).toLocaleString() }}</div>
+                    <div class="text-xs font-semibold" :class="log.status === 'granted' ? 'text-green-400' : 'text-red-400'">
+                      {{ log.status.toUpperCase() }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div v-else class="bg-gray-800 p-4 rounded-lg text-center">
+                <p class="text-gray-400">No recent access activity</p>
+              </div>
+            </div>
+
+            <!-- Room Actions -->
+            <div v-if="selectedRoomDetails" class="flex gap-3">
+              <button v-if="selectedRoomDetails.locked" 
+                      @click="unlockDoor(selectedRoomDetails.number)" 
+                      class="flex-1 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-unlock"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+                Unlock Door
+              </button>
+              <button v-else 
+                      @click="lockDoor(selectedRoomDetails.number)" 
+                      class="flex-1 bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-lock"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                Lock Door
+              </button>
+              <button @click="closeRoomModal" 
+                      class="px-4 py-2 bg-gray-700 text-gray-300 rounded-lg hover:bg-gray-600 transition-colors">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Notification Toast -->
+    <div v-if="notification.show" 
+         class="fixed top-4 right-4 z-[60] max-w-md animate-slide-in">
+      <div class="rounded-lg shadow-2xl px-6 py-4 flex items-center gap-3"
+           :class="{
+             'bg-green-600 text-white': notification.type === 'success',
+             'bg-red-600 text-white': notification.type === 'error',
+             'bg-yellow-600 text-white': notification.type === 'warning',
+             'bg-blue-600 text-white': notification.type === 'info'
+           }">
+        <!-- Icon -->
+        <div class="flex-shrink-0">
+          <svg v-if="notification.type === 'success'" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check-circle"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <svg v-if="notification.type === 'error'" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x-circle"><circle cx="12" cy="12" r="10"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></svg>
+          <svg v-if="notification.type === 'warning'" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-alert-triangle"><path d="m21.73 18-8.94-15.03a2 2 0 0 0-3.58 0L.27 18a2 2 0 0 0 1.73 2.96h17.96A2 2 0 0 0 21.73 18z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
+          <svg v-if="notification.type === 'info'" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-info"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg>
+        </div>
+        <!-- Message -->
+        <p class="font-semibold flex-1">{{ notification.message }}</p>
+        <!-- Close Button -->
+        <button @click="notification.show = false" class="flex-shrink-0 opacity-80 hover:opacity-100">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Vue App Script -->
+  <script type="module" src="app.js?v=1.3">
+   
+  </script>
+</body>
+</html>
+
